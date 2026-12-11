@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="it" class="antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro Scolastico Personale</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'media',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Notifica Toast (Sostituisce alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modale di Conferma (Sostituisce confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-500 mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" id="confirm-title">Conferma azione</h3>
+            </div>
+            <p class="text-slate-600 dark:text-slate-300 text-sm mb-6" id="confirm-message">Sei sicuro di voler procedere?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Annulla</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm transition">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-md shadow-brand-500/20">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight leading-none">Registro Personale</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Monitoraggio Voti & Assenze (1056h)</p>
+                </div>
+            </div>
+
+            <!-- Azioni Backup Dati -->
+            <div class="flex items-center gap-2">
+                <button onclick="exportData()" title="Esporta Backup JSON" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Esporta</span>
+                </button>
+                <label title="Importa Backup JSON" class="cursor-pointer p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Importa</span>
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+                <button onclick="requestReset()" title="Cancella tutti i dati" class="p-2 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Dashboard KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Media Generale -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Media Totale</span>
+                    <div id="kpi-avg-icon" class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-600">
+                        <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="kpi-avg" class="text-3xl font-extrabold tracking-tight">--</span>
+                    <span class="text-xs text-slate-400">/ 10</span>
+                </div>
+                <p id="kpi-avg-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Nessun voto inserito</p>
+            </div>
+
+            <!-- Carenze -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Materie Insufficienti</span>
+                    <div id="kpi-def-icon" class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="kpi-deficiencies" class="text-3xl font-extrabold tracking-tight">0</span>
+                    <span class="text-xs text-slate-400">su 11 materie</span>
+                </div>
+                <p id="kpi-def-sub" class="text-xs text-emerald-600 dark:text-emerald-400 mt-2 font-medium">Nessuna carenza rilevata</p>
+            </div>
+
+            <!-- Ore di Assenza Usate -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Ore Assenza Conteggiate</span>
+                    <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600">
+                        <i data-lucide="clock" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="kpi-absences-used" class="text-3xl font-extrabold tracking-tight">0</span>
+                    <span class="text-xs text-slate-400">/ 264 ore max</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
+                    <div id="kpi-absences-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Ore Rimanenti -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Bonus Ore Rimanenti</span>
+                    <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+                        <i data-lucide="hourglass" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="kpi-absences-left" class="text-3xl font-extrabold tracking-tight">264</span>
+                    <span class="text-xs text-slate-400">ore disponibili</span>
+                </div>
+                <p id="kpi-absences-pct" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0% del limite annuale (1056h)</p>
+            </div>
+        </section>
+
+        <!-- Navigazione Schede (Mobile & Desktop) -->
+        <div class="flex p-1 bg-slate-200/70 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md">
+            <button onclick="switchTab('grades')" id="tab-grades" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition bg-white dark:bg-slate-800 text-brand-600 dark:text-white shadow-sm">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                Voti e Medie
+            </button>
+            <button onclick="switchTab('attendance')" id="tab-attendance" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                <i data-lucide="calendar-off" class="w-4 h-4"></i>
+                Assenze e Ritardi
+            </button>
+        </div>
+
+        <!-- SEZIONE 1: VOTI E MEDIE -->
+        <section id="view-grades" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Form Inserimento Voto -->
+                <div class="lg:col-span-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm sticky top-24">
+                        <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i>
+                            Aggiungi Nuovo Voto
+                        </h2>
+                        <form id="grade-form" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Materia</label>
+                                <select id="grade-subject" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <!-- Popolato da JS -->
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Voto (1 - 10)</label>
+                                    <input type="number" id="grade-value" step="0.25" min="1" max="10" placeholder="Es. 7.5" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tipologia</label>
+                                    <select id="grade-type" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                        <option value="Scritto">Scritto</option>
+                                        <option value="Orale">Orale</option>
+                                        <option value="Pratico">Pratico</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Data</label>
+                                <input type="date" id="grade-date" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Note (opzionale)</label>
+                                <input type="text" id="grade-note" placeholder="Es. Verifica sulle reti..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+
+                            <button type="submit" class="w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Salva Voto
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Griglia Materie e Storico Voti -->
+                <div class="lg:col-span-8 space-y-6">
+                    <!-- Riquadro Carenze (visibile solo se ci sono materie < 6) -->
+                    <div id="deficiencies-alert" class="hidden bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-2xl p-4">
+                        <div class="flex items-start gap-3">
+                            <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <h3 class="text-sm font-bold text-red-900 dark:text-red-200">Attenzione: Materie con media insufficiente (&lt; 6.00)</h3>
+                                <p id="deficiencies-list" class="text-xs text-red-700 dark:text-red-300 mt-1"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Schede delle 11 Materie -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="subjects-grid">
+                        <!-- Popolato da JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEZIONE 2: ASSENZE, RITARDI E USCITE -->
+        <section id="view-attendance" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Form Inserimento Evento Assenza/Ritardo/Uscita -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm sticky top-24">
+                        <h2 class="text-lg font-bold mb-1 flex items-center gap-2">
+                            <i data-lucide="calendar-plus" class="w-5 h-5 text-brand-600"></i>
+                            Registra Assenza / Ritardo / Uscita
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Orario: Lun/Mar/Ven 6h (08-14) • Mer/Gio 7h (08-16)</p>
+                        
+                        <form id="attendance-form" class="space-y-4">
+                            <!-- Tipo Evento -->
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tipo di Evento</label>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="att-type" value="assenza" checked class="peer sr-only" onchange="updateAttendanceFormUI()">
+                                        <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-950/60 peer-checked:text-brand-700 dark:peer-checked:text-brand-300 text-xs font-semibold transition">
+                                            Assenza
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="att-type" value="ritardo" class="peer sr-only" onchange="updateAttendanceFormUI()">
+                                        <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-950/60 peer-checked:text-brand-700 dark:peer-checked:text-brand-300 text-xs font-semibold transition">
+                                            Ritardo
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="att-type" value="uscita" class="peer sr-only" onchange="updateAttendanceFormUI()">
+                                        <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 peer-checked:border-brand-600 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-950/60 peer-checked:text-brand-700 dark:peer-checked:text-brand-300 text-xs font-semibold transition">
+                                            Uscita Ant.
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Data e Giorno della Settimana -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Data</label>
+                                    <input type="date" id="att-date" required onchange="syncDayFromDate()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Giorno Settimana</label>
+                                    <select id="att-day" onchange="calculatePreviewHours()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                        <option value="1">Lunedì (6 ore • 08:00-14:00)</option>
+                                        <option value="2">Martedì (6 ore • 08:00-14:00)</option>
+                                        <option value="3">Mercoledì (7 ore • 08:00-16:00)</option>
+                                        <option value="4">Giovedì (7 ore • 08:00-16:00)</option>
+                                        <option value="5">Venerdì (6 ore • 08:00-14:00)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Orario (visibile solo per Ritardo o Uscita) -->
+                            <div id="att-time-container" class="hidden">
+                                <label id="att-time-label" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Orario di Ingresso</label>
+                                <input type="time" id="att-time" value="08:15" onchange="calculatePreviewHours()" oninput="calculatePreviewHours()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <p id="att-time-hint" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Qualsiasi frazione d'ora viene arrotondata per eccesso all'ora intera.</p>
+                            </div>
+
+                            <!-- Anteprima Calcolo Ore -->
+                            <div class="bg-slate-100 dark:bg-slate-800/80 rounded-xl p-3.5 flex items-center justify-between border border-slate-200 dark:border-slate-700">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="calculator" class="w-4 h-4 text-brand-600"></i>
+                                    <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Ore calcolate:</span>
+                                </div>
+                                <span id="att-hours-preview" class="text-base font-extrabold text-brand-600 dark:text-brand-400">6 ore</span>
+                            </div>
+
+                            <!-- Interruttore Concorre al Calcolo -->
+                            <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30">
+                                <div>
+                                    <span class="text-sm font-semibold block">Concorre al calcolo assenze</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400">Disattiva se giustificata/deroga (es. motivi sportivi/salute)</span>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+                                    <input type="checkbox" id="att-counts" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand-500 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div>
+                                </label>
+                            </div>
+
+                            <!-- Motivazione -->
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Motivazione / Note (opzionale)</label>
+                                <input type="text" id="att-note" placeholder="Es. Visita medica, sciopero trasporti..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+
+                            <button type="submit" class="w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                Registra Evento
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Storico Assenze, Ritardi e Uscite -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                            <div>
+                                <h2 class="text-lg font-bold">Storico Presenze</h2>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Puoi attivare o disattivare il conteggio ore in qualsiasi momento</p>
+                            </div>
+                            <select id="att-filter" onchange="renderAttendance()" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium focus:outline-none">
+                                <option value="all">Tutti gli eventi</option>
+                                <option value="assenza">Solo Assenze</option>
+                                <option value="ritardo">Solo Ritardi</option>
+                                <option value="uscita">Solo Uscite</option>
+                            </select>
+                        </div>
+
+                        <div id="attendance-list" class="space-y-3">
+                            <!-- Popolato da JS -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        I dati vengono salvati automaticamente nella memoria locale del browser.
+    </footer>
+
+    <script>
+        // --- CONFIGURAZIONE E COSTANTI ---
+        const STORAGE_KEY = 'registro_scolastico_v1';
+        const MAX_ABSENCE_HOURS = 264;
+        const TOTAL_ANNUAL_HOURS = 1056;
+
+        const SUBJECTS = [
+            "Complementi di Matematica",
+            "Educazione Civica",
+            "Informatica",
+            "Inglese",
+            "Italiano",
+            "Matematica",
+            "Motoria",
+            "Sistemi e Reti",
+            "Storia",
+            "TPSIT",
+            "Telecomunicazioni"
+        ];
+
+        const DAYS_INFO = {
+            1: { name: "Lunedì", hours: 6, endHour: 14 },
+            2: { name: "Martedì", hours: 6, endHour: 14 },
+            3: { name: "Mercoledì", hours: 7, endHour: 16 },
+            4: { name: "Giovedì", hours: 7, endHour: 16 },
+            5: { name: "Venerdì", hours: 6, endHour: 14 }
+        };
+
+        // Stato dell'applicazione
+        let state = {
+            grades: [],      // { id, subject, value, type, date, note }
+            attendance: []   // { id, type, date, dayOfWeek, time, hours, counts, note }
+        };
+
+        // --- INIZIALIZZAZIONE ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            initUI();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state.grades = Array.isArray(parsed.grades) ? parsed.grades : [];
+                    state.attendance = Array.isArray(parsed.attendance) ? parsed.attendance : [];
+                }
+            } catch (e) {
+                console.error("Errore caricamento dati:", e);
+                showToast("Errore nel caricamento dei dati salvati.", "error");
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error("Errore salvataggio dati:", e);
+                showToast("Impossibile salvare i dati nella memoria locale.", "error");
+            }
+        }
+
+        function initUI() {
+            // Popola select materie
+            const subjectSelect = document.getElementById('grade-subject');
+            SUBJECTS.forEach(subj => {
+                const opt = document.createElement('option');
+                opt.value = subj;
+                opt.textContent = subj;
+                subjectSelect.appendChild(opt);
+            });
+
+            // Imposta data odierna nei form
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('grade-date').value = today;
+            document.getElementById('att-date').value = today;
+            syncDayFromDate();
+
+            // Event Listeners Form
+            document.getElementById('grade-form').addEventListener('submit', handleAddGrade);
+            document.getElementById('attendance-form').addEventListener('submit', handleAddAttendance);
+        }
+
+        // --- GESTIONE TAB ---
+        function switchTab(tab) {
+            const gradesView = document.getElementById('view-grades');
+            const attView = document.getElementById('view-attendance');
+            const tabGrades = document.getElementById('tab-grades');
+            const tabAtt = document.getElementById('tab-attendance');
+
+            const activeClasses = ['bg-white', 'dark:bg-slate-800', 'text-brand-600', 'dark:text-white', 'shadow-sm'];
+            const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white'];
+
+            if (tab === 'grades') {
+                gradesView.classList.remove('hidden');
+                attView.classList.add('hidden');
+                tabGrades.classList.add(...activeClasses);
+                tabGrades.classList.remove(...inactiveClasses);
+                tabAtt.classList.remove(...activeClasses);
+                tabAtt.classList.add(...inactiveClasses);
+            } else {
+                gradesView.classList.add('hidden');
+                attView.classList.remove('hidden');
+                tabAtt.classList.add(...activeClasses);
+                tabAtt.classList.remove(...inactiveClasses);
+                tabGrades.classList.remove(...activeClasses);
+                tabGrades.classList.add(...inactiveClasses);
+            }
+            lucide.createIcons();
+        }
+
+        // --- LOGICA VOTI ---
+        function handleAddGrade(e) {
+            e.preventDefault();
+            const subject = document.getElementById('grade-subject').value;
+            const value = parseFloat(document.getElementById('grade-value').value);
+            const type = document.getElementById('grade-type').value;
+            const date = document.getElementById('grade-date').value;
+            const note = document.getElementById('grade-note').value.trim();
+
+            if (isNaN(value) || value < 1 || value > 10) {
+                showToast("Inserisci un voto valido tra 1 e 10.", "error");
+                return;
+            }
+
+            const newGrade = {
+                id: Date.now().toString(),
+                subject,
+                value,
+                type,
+                date,
+                note
+            };
+
+            state.grades.unshift(newGrade);
+            saveState();
+            renderAll();
+
+            // Reset campi parziali
+            document.getElementById('grade-value').value = '';
+            document.getElementById('grade-note').value = '';
+            showToast(`Voto ${value} aggiunto in ${subject}!`, "success");
+        }
+
+        function deleteGrade(id) {
+            showConfirm("Elimina Voto", "Vuoi davvero eliminare questo voto?", () => {
+                state.grades = state.grades.filter(g => g.id !== id);
+                saveState();
+                renderAll();
+                showToast("Voto eliminato.", "info");
+            });
+        }
+
+        // --- LOGICA ASSENZE, RITARDI E USCITE ---
+        function syncDayFromDate() {
+            const dateVal = document.getElementById('att-date').value;
+            if (!dateVal) return;
+            const d = new Date(dateVal + 'T12:00:00');
+            let day = d.getDay(); // 0 = Dom, 1 = Lun ... 6 = Sab
+            if (day >= 1 && day <= 5) {
+                document.getElementById('att-day').value = day.toString();
+            }
+            calculatePreviewHours();
+        }
+
+        function updateAttendanceFormUI() {
+            const type = document.querySelector('input[name="att-type"]:checked').value;
+            const timeContainer = document.getElementById('att-time-container');
+            const timeLabel = document.getElementById('att-time-label');
+            const timeInput = document.getElementById('att-time');
+
+            if (type === 'assenza') {
+                timeContainer.classList.add('hidden');
+            } else if (type === 'ritardo') {
+                timeContainer.classList.remove('hidden');
+                timeLabel.textContent = "Orario di Ingresso (Inizio scuola 08:00)";
+                timeInput.value = "08:15";
+            } else if (type === 'uscita') {
+                timeContainer.classList.remove('hidden');
+                const day = parseInt(document.getElementById('att-day').value);
+                const endH = DAYS_INFO[day].endHour;
+                timeLabel.textContent = `Orario di Uscita (Fine lezioni ${endH}:00)`;
+                timeInput.value = endH === 14 ? "13:00" : "15:00";
+            }
+            calculatePreviewHours();
+        }
+
+        /**
+         * Calcola le ore di assenza in base alle regole:
+         * - Assenza: tutte le ore del giorno (6h Lun/Mar/Ven, 7h Mer/Gio).
+         * - Ritardo: ingresso alle 08:15 o 08:42 conta 1 ora intera (arrotondamento per eccesso dei minuti trascorsi dalle 08:00).
+         * - Uscita anticipata: uscita prima dell'orario di fine (14:00 o 16:00) conta ogni ora o frazione persa per eccesso.
+         */
+        function computeAbsenceHours(type, dayOfWeek, timeStr) {
+            const dayInfo = DAYS_INFO[dayOfWeek] || DAYS_INFO[1];
+            const maxDayHours = dayInfo.hours;
+
+            if (type === 'assenza') {
+                return maxDayHours;
+            }
+
+            if (!timeStr) return 1;
+            const [hh, mm] = timeStr.split(':').map(Number);
+            const eventMinutes = hh * 60 + mm;
+
+            if (type === 'ritardo') {
+                const startMinutes = 8 * 60; // 08:00
+                const diffMinutes = eventMinutes - startMinutes;
+                if (diffMinutes <= 0) return 0;
+                const hoursLost = Math.ceil(diffMinutes / 60);
+                return Math.min(hoursLost, maxDayHours);
+            }
+
+            if (type === 'uscita') {
+                const endMinutes = dayInfo.endHour * 60; // 14:00 (840) o 16:00 (960)
+                const diffMinutes = endMinutes - eventMinutes;
+                if (diffMinutes <= 0) return 0;
+                const hoursLost = Math.ceil(diffMinutes / 60);
+                return Math.min(hoursLost, maxDayHours);
+            }
+
+            return 0;
+        }
+
+        function calculatePreviewHours() {
+            const type = document.querySelector('input[name="att-type"]:checked').value;
+            const day = parseInt(document.getElementById('att-day').value);
+            const time = document.getElementById('att-time').value;
+            const hours = computeAbsenceHours(type, day, time);
+
+            document.getElementById('att-hours-preview').textContent = `${hours} ${hours === 1 ? 'ora' : 'ore'}`;
+            return hours;
+        }
+
+        function handleAddAttendance(e) {
+            e.preventDefault();
+            const type = document.querySelector('input[name="att-type"]:checked').value;
+            const date = document.getElementById('att-date').value;
+            const dayOfWeek = parseInt(document.getElementById('att-day').value);
+            const time = type === 'assenza' ? null : document.getElementById('att-time').value;
+            const counts = document.getElementById('att-counts').checked;
+            const note = document.getElementById('att-note').value.trim();
+
+            const hours = computeAbsenceHours(type, dayOfWeek, time);
+
+            if (hours <= 0) {
+                showToast("L'orario inserito non comporta ore di assenza.", "error");
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now().toString(),
+                type,
+                date,
+                dayOfWeek,
+                time,
+                hours,
+                counts,
+                note
+            };
+
+            state.attendance.unshift(newRecord);
+            saveState();
+            renderAll();
+
+            document.getElementById('att-note').value = '';
+            showToast(`Registrato: ${type.toUpperCase()} (${hours}h)`, "success");
+        }
+
+        function toggleAttendanceCount(id) {
+            const item = state.attendance.find(a => a.id === id);
+            if (item) {
+                item.counts = !item.counts;
+                saveState();
+                renderAll();
+                showToast(item.counts ? "Ora inclusa nel conteggio assenze." : "Esclusa dal conteggio assenze.", "info");
+            }
+        }
+
+        function deleteAttendance(id) {
+            showConfirm("Elimina Registrazione", "Vuoi eliminare questa voce dallo storico?", () => {
+                state.attendance = state.attendance.filter(a => a.id !== id);
+                saveState();
+                renderAll();
+                showToast("Registrazione eliminata.", "info");
+            });
+        }
+
+        // --- RENDERING COMPLETO ---
+        function renderAll() {
+            renderKPIs();
+            renderSubjects();
+            renderAttendance();
+            lucide.createIcons();
+        }
+
+        function renderKPIs() {
+            // 1. Calcolo Medie per Materia e Media Totale
+            let subjectAverages = [];
+            let deficiencies = [];
+
+            SUBJECTS.forEach(subj => {
+                const subjGrades = state.grades.filter(g => g.subject === subj);
+                if (subjGrades.length > 0) {
+                    const sum = subjGrades.reduce((acc, g) => acc + g.value, 0);
+                    const avg = sum / subjGrades.length;
+                    subjectAverages.push({ subject: subj, avg });
+                    if (avg < 6) {
+                        deficiencies.push({ subject: subj, avg });
+                    }
+                }
+            });
+
+            // Media totale (media delle medie delle materie valutate)
+            const kpiAvg = document.getElementById('kpi-avg');
+            const kpiAvgSub = document.getElementById('kpi-avg-sub');
+            const kpiAvgIcon = document.getElementById('kpi-avg-icon');
+
+            if (subjectAverages.length > 0) {
+                const totalAvg = subjectAverages.reduce((acc, s) => acc + s.avg, 0) / subjectAverages.length;
+                kpiAvg.textContent = totalAvg.toFixed(2);
+                kpiAvgSub.textContent = `Calcolata su ${subjectAverages.length} materie valutate (${state.grades.length} voti)`;
+
+                if (totalAvg >= 6) {
+                    kpiAvg.className = "text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400";
+                    kpiAvgIcon.className = "p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600";
+                } else {
+                    kpiAvg.className = "text-3xl font-extrabold tracking-tight text-red-600 dark:text-red-400";
+                    kpiAvgIcon.className = "p-2 rounded-xl bg-red-50 dark:bg-red-950 text-red-600";
+                }
+            } else {
+                kpiAvg.textContent = "--";
+                kpiAvg.className = "text-3xl font-extrabold tracking-tight";
+                kpiAvgSub.textContent = "Nessun voto inserito";
+            }
+
+            // 2. Carenze
+            const kpiDef = document.getElementById('kpi-deficiencies');
+            const kpiDefSub = document.getElementById('kpi-def-sub');
+            const kpiDefIcon = document.getElementById('kpi-def-icon');
+            const defAlert = document.getElementById('deficiencies-alert');
+            const defList = document.getElementById('deficiencies-list');
+
+            kpiDef.textContent = deficiencies.length;
+            if (deficiencies.length > 0) {
+                kpiDef.className = "text-3xl font-extrabold tracking-tight text-red-600 dark:text-red-400";
+                kpiDefIcon.className = "p-2 rounded-xl bg-red-50 dark:bg-red-950 text-red-600";
+                kpiDefSub.textContent = "Richiede recupero";
+                kpiDefSub.className = "text-xs text-red-600 dark:text-red-400 mt-2 font-medium";
+
+                defAlert.classList.remove('hidden');
+                defList.textContent = deficiencies.map(d => `${d.subject} (${d.avg.toFixed(2)})`).join(' • ');
+            } else {
+                kpiDef.className = "text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400";
+                kpiDefIcon.className = "p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600";
+                kpiDefSub.textContent = "Tutte le materie sufficienti";
+                kpiDefSub.className = "text-xs text-emerald-600 dark:text-emerald-400 mt-2 font-medium";
+                defAlert.classList.add('hidden');
+            }
+
+            // 3. Assenze
+            const usedHours = state.attendance
+                .filter(a => a.counts)
+                .reduce((acc, a) => acc + a.hours, 0);
+            const leftHours = Math.max(0, MAX_ABSENCE_HOURS - usedHours);
+            const pctUsed = Math.min(100, (usedHours / MAX_ABSENCE_HOURS) * 100);
+            const pctAnnual = ((usedHours / TOTAL_ANNUAL_HOURS) * 100).toFixed(1);
+
+            document.getElementById('kpi-absences-used').textContent = usedHours;
+            document.getElementById('kpi-absences-left').textContent = leftHours;
+            document.getElementById('kpi-absences-pct').textContent = `${pctAnnual}% sul monte ore annuale (1056h)`;
+
+            const bar = document.getElementById('kpi-absences-bar');
+            bar.style.width = `${pctUsed}%`;
+            if (pctUsed < 60) {
+                bar.className = "bg-emerald-500 h-2 rounded-full transition-all duration-500";
+            } else if (pctUsed < 85) {
+                bar.className = "bg-amber-500 h-2 rounded-full transition-all duration-500";
+            } else {
+                bar.className = "bg-red-600 h-2 rounded-full transition-all duration-500";
+            }
+        }
+
+        function renderSubjects() {
+            const grid = document.getElementById('subjects-grid');
+            grid.innerHTML = '';
+
+            SUBJECTS.forEach(subj => {
+                const subjGrades = state.grades.filter(g => g.subject === subj);
+                const hasGrades = subjGrades.length > 0;
+                const avg = hasGrades
+                    ? subjGrades.reduce((acc, g) => acc + g.value, 0) / subjGrades.length
+                    : null;
+
+                let badgeColor = "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
+                let borderAccent = "border-slate-200 dark:border-slate-800";
+
+                if (hasGrades) {
+                    if (avg >= 6) {
+                        badgeColor = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+                    } else {
+                        badgeColor = "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300";
+                        borderAccent = "border-red-300 dark:border-red-900/70";
+                    }
+                }
+
+                // Calcolo voto necessario per arrivare al 6 se insufficiente
+                let recoveryHint = '';
+                if (hasGrades && avg < 6) {
+                    const currentSum = subjGrades.reduce((acc, g) => acc + g.value, 0);
+                    const needed = (6 * (subjGrades.length + 1)) - currentSum;
+                    if (needed <= 10) {
+                        recoveryHint = `<span class="text-[11px] text-red-600 dark:text-red-400 font-medium block mt-1">Serve almeno <strong>${needed.toFixed(2)}</strong> per la sufficienza</span>`;
+                    } else {
+                        recoveryHint = `<span class="text-[11px] text-red-600 dark:text-red-400 font-medium block mt-1">Servono più voti positivi per recuperare</span>`;
+                    }
+                }
+
+                const gradesBadgesHTML = hasGrades
+                    ? subjGrades.map(g => {
+                        const gColor = g.value >= 6
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                            : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800';
+                        return `
+                            <div class="group relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${gColor}" title="${g.type} • ${formatDate(g.date)}${g.note ? ' • ' + g.note : ''}">
+                                <span>${g.value}</span>
+                                <span class="text-[10px] opacity-70 font-normal">${g.type[0]}</span>
+                                <button onclick="deleteGrade('${g.id}')" class="ml-1 text-slate-400 hover:text-red-600 transition" title="Elimina voto">
+                                    &times;
+                                </button>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<span class="text-xs text-slate-400 italic">Nessun voto registrato</span>`;
+
+                const card = document.createElement('div');
+                card.className = `bg-white dark:bg-slate-900 rounded-2xl p-4 border ${borderAccent} shadow-sm flex flex-col justify-between transition hover:shadow-md`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-snug">${subj}</h3>
+                            <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold shrink-0 ${badgeColor}">
+                                ${hasGrades ? avg.toFixed(2) : 'N.D.'}
+                            </span>
+                        </div>
+                        ${recoveryHint}
+                        <div class="mt-3 flex flex-wrap gap-1.5">
+                            ${gradesBadgesHTML}
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderAttendance() {
+            const list = document.getElementById('attendance-list');
+            const filter = document.getElementById('att-filter').value;
+
+            const filtered = state.attendance.filter(item => filter === 'all' || item.type === filter);
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-10 px-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+                        <i data-lucide="calendar-check" class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2"></i>
+                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Nessuna registrazione trovata</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(item => {
+                const dayName = DAYS_INFO[item.dayOfWeek]?.name || '';
+                let typeLabel = '';
+                let typeBadge = '';
+
+                if (item.type === 'assenza') {
+                    typeLabel = 'Assenza Giornaliera';
+                    typeBadge = 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300';
+                } else if (item.type === 'ritardo') {
+                    typeLabel = `Ritardo (Ingresso ${item.time})`;
+                    typeBadge = 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+                } else {
+                    typeLabel = `Uscita Anticipata (${item.time})`;
+                    typeBadge = 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300';
+                }
+
+                return `
+                    <div class="p-4 rounded-xl border ${item.counts ? 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40' : 'border-slate-200/60 dark:border-slate-800/60 opacity-65'} flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${typeBadge}">${typeLabel}</span>
+                                <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">${dayName} ${formatDate(item.date)}</span>
+                            </div>
+                            ${item.note ? `<p class="text-xs text-slate-500 dark:text-slate-400">${item.note}</p>` : ''}
+                        </div>
+
+                        <div class="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
+                            <div class="text-right">
+                                <span class="text-sm font-extrabold ${item.counts ? 'text-slate-900 dark:text-white' : 'line-through text-slate-400'}">
+                                    ${item.hours} ${item.hours === 1 ? 'ora' : 'ore'}
+                                </span>
+                                <span class="block text-[10px] uppercase tracking-wider font-semibold ${item.counts ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'}">
+                                    ${item.counts ? 'Conteggiata' : 'Esclusa'}
+                                </span>
+                            </div>
+
+                            <!-- Interruttore rapido -->
+                            <label class="relative inline-flex items-center cursor-pointer" title="Attiva/Disattiva conteggio ore">
+                                <input type="checkbox" ${item.counts ? 'checked' : ''} onchange="toggleAttendanceCount('${item.id}')" class="sr-only peer">
+                                <div class="w-10 h-5 bg-slate-300 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                            </label>
+
+                            <button onclick="deleteAttendance('${item.id}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 transition" title="Elimina">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- UTILITY E BACKUP ---
+        function formatDate(isoStr) {
+            if (!isoStr) return '';
+            const [y, m, d] = isoStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `registro_scolastico_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("Backup esportato con successo!", "success");
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported.grades) && Array.isArray(imported.attendance)) {
+                        state = imported;
+                        saveState();
+                        renderAll();
+                        showToast("Dati importati correttamente!", "success");
+                    } else {
+                        showToast("File di backup non valido.", "error");
+                    }
+                } catch (err) {
+                    showToast("Errore nella lettura del file JSON.", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function requestReset() {
+            showConfirm(
+                "Azzera Registro",
+                "Sei sicuro di voler cancellare definitivamente tutti i voti e le assenze salvate?",
+                () => {
+                    state = { grades: [], attendance: [] };
+                    saveState();
+                    renderAll();
+                    showToast("Tutti i dati sono stati cancellati.", "info");
+                }
+            );
+        }
+
+        // --- MODALE CONFERMA & TOAST ---
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const btnOk = document.getElementById('confirm-ok');
+            const btnCancel = document.getElementById('confirm-cancel');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                btnOk.replaceWith(btnOk.cloneNode(true));
+                btnCancel.replaceWith(btnCancel.cloneNode(true));
+            };
+
+            document.getElementById('confirm-ok').addEventListener('click', () => {
+                cleanup();
+                onConfirm();
+            });
+
+            document.getElementById('confirm-cancel').addEventListener('click', cleanup);
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                info: 'bg-slate-800 text-white dark:bg-slate-700'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
